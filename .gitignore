@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environment
+venv/
+.venv/
+
+# Secrets / local env — NEVER commit (.env.example is tracked as the template)
+.env
+.env.local
+*.env
+!.env.example
+
+# Local dev scratch
+_smoke*.py
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
