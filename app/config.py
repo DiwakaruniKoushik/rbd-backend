@@ -50,7 +50,13 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
     RELIABILITY_LLM_MODEL: str = os.getenv("RELIABILITY_LLM_MODEL", "claude-sonnet-4-6")
 
-    # CORS — driven by CORS_ORIGINS env var (comma-separated)
+    # CORS — driven by the CORS_ORIGINS env var (comma-separated string).
+    #
+    # NOTE: this is intentionally a plain property, NOT a `List[str]` settings
+    # field. pydantic-settings JSON-decodes any env var whose field type is a
+    # list, which would crash on a comma-separated value ("Expecting value").
+    # Reading os.getenv here and splitting manually keeps the simple
+    # `CORS_ORIGINS=https://a.com,https://b.com` format working.
     @property
     def cors_origins(self) -> List[str]:
         origins = [
@@ -64,8 +70,6 @@ class Settings(BaseSettings):
             origins.extend([o.strip() for o in custom.split(",") if o.strip()])
         return origins
 
-    CORS_ORIGINS: List[str] = []
-
     class Config:
         env_file = ".env"
         case_sensitive = True
@@ -73,7 +77,9 @@ class Settings(BaseSettings):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.CORS_ORIGINS = self.cors_origins
+        # Set as a plain attribute (not a pydantic field) so pydantic-settings
+        # never tries to JSON-decode the comma-separated CORS_ORIGINS env var.
+        object.__setattr__(self, "CORS_ORIGINS", self.cors_origins)
         env = self.RAILWAY_ENVIRONMENT or self.ENVIRONMENT
         print("  Reliability Backend Configuration:")
         print(f"   Environment: {env}")
