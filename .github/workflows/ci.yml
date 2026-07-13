@@ -22,8 +22,7 @@ on:
   push:
     branches:
       - main
-      - master
-      - dev
+      - feature/collaboration
   pull_request:
 
 jobs:
