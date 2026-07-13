@@ -1,0 +1,71 @@
+# Coverage configuration for the Reliability (RBD) backend test suite.
+#
+# Philosophy (consistent across SLIKWORKS backends): test everything we can;
+# leave genuinely-untestable code VISIBLY uncovered with the reason documented,
+# rather than hiding it with `# pragma: no cover`. Honest coverage over cosmetic.
+#
+# Full-suite actual is ~98% (branch). fail_under is set 3 points below for CI
+# headroom — a small refactor shouldn't turn the build red on a rounding wobble.
+
+[run]
+branch = True
+source = app
+omit =
+    tests/*
+    app/__init__.py
+    app/api/__init__.py
+    app/api/v1/__init__.py
+    app/services/__init__.py
+    app/utils/__init__.py
+
+[report]
+fail_under = 95
+show_missing = True
+skip_covered = False
+
+# --------------------------------------------------------------------------
+# DOCUMENTED FLOOR — the lines below are deliberately left uncovered. Each is
+# real I/O, an env-gated production-only path, or a defensive branch that no
+# realistic input can reach. They are NOT gaps.
+#
+#   app/db.py                (~93%)
+#     connect_to_mongo / close_mongo_connection — real Motor client network
+#     I/O. Exercised for real against the testcontainer via the `db` fixture,
+#     but the module-global close branch (21->exit) isn't credited under the
+#     ASGITransport path (no lifespan run in tests).
+#
+#   app/main.py              (~89%)  lines 39-42
+#     The lifespan context (connect_to_mongo / ensure_indexes / close around
+#     the yield). ASGITransport does not run lifespan, so these startup/shutdown
+#     lines aren't credited; the `db` fixture drives connect + ensure_indexes
+#     directly instead. Pure orchestration I/O.
+#
+#   app/config.py            (~83%)  lines 70, 95-102
+#     70    — the CORS custom-origins split, only runs when CORS_ORIGINS is set.
+#     95-102 — _warn_if_missing_required's non-local branch (prints a warning
+#             when ENVIRONMENT != "local" and Supabase vars are absent). A
+#             prod-only diagnostic; setting it up in CI would trigger the very
+#             pydantic-settings behaviour the config is written to avoid.
+#
+#   app/services/engine.py   (~97%)  lines 128, 233, 237->244, 354->363,
+#                                    378->381, 544, 553, 571-572, 612->614
+#     Branch-partials on already-tested lines (the unknown-kind raises ARE
+#     tested; the not-taken direction is what shows), plus the `mu <= 0`
+#     constant-term formatting branch in reliability_expression — unreachable
+#     for any valid RBD, because a well-formed structure function never yields a
+#     surviving rate-0 term above the abs(c)>0.5 filter. Defensive code.
+#
+#   app/services/bom_parser.py (~99%)  line 58
+#     _detect_header_row's fallback `return 0` when no row has >=2 non-empty
+#     cells — a branch-partial (the fallback IS tested; coverage flags the
+#     loop-didn't-break edge).
+#
+#   app/services/loader.py   (~95%)  line 27
+#     A defensive normalization line in load_groups reached only for malformed
+#     stored group docs (missing fields), which the write paths never produce.
+#
+#   app/api/v1/*.py          (~96-100%)
+#     Remaining misses are _oid `except Exception -> HTTPException(400)` and
+#     find_one_and_update None-return branch-partials; the 400 paths are tested
+#     per router, the flagged entries are the not-taken branch directions.
+# --------------------------------------------------------------------------

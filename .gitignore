@@ -16,9 +16,15 @@ venv/
 !.env.example
 
 # Local dev scratch
-_smoke*.py
 *.log
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Test / coverage artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

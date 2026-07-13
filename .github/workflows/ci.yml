@@ -1,0 +1,71 @@
+# .github/workflows/ci.yml
+#
+# CI for the Reliability (RBD) backend.
+#
+# Layout assumption: the git repo root IS this backend folder (app/, tests/,
+# pytest.ini, .coveragerc all sit at the repo root). If the repo root is actually
+# ONE LEVEL ABOVE this folder (as in the FMEA backend, where the app lived in a
+# `fmea-backend/` subdirectory), see the NOTE at the bottom for the two edits.
+#
+# Runner notes:
+#   - ubuntu-latest ships a running Docker daemon, which testcontainers needs to
+#     spin up mongo:7.0 for the integration tier. No services: block required —
+#     testcontainers manages the container lifecycle itself.
+#   - app.main imports under an EMPTY environment (every Settings field defaults),
+#     so no dummy env: block is needed. Auth is bypassed, the webhook is a no-op,
+#     the AI client is monkeypatched, and Mongo is the testcontainer — no real
+#     credentials are ever used.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - dev
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+
+      - name: Sanity-check the app imports (no .env in CI)
+        run: python -c "import app.main; print('app.main imports OK')"
+
+      - name: Run tests with coverage
+        run: pytest --cov=app --cov-branch --cov-report=term-missing
+
+# --------------------------------------------------------------------------
+# NOTE — if the git root is one level ABOVE this backend folder:
+#   1. Move this file to  <repo-root>/.github/workflows/ci.yml
+#      (GitHub only discovers workflows at <repo-root>/.github/workflows/).
+#   2. Add a working-directory default so every `run` step executes in the
+#      backend subdir (replace <subdir> with the folder name, e.g. rbd-backend):
+#
+#        jobs:
+#          test:
+#            runs-on: ubuntu-latest
+#            defaults:
+#              run:
+#                working-directory: <subdir>
+#            steps:
+#              ...
+#
+#      and change cache-dependency-path to "<subdir>/requirements*.txt".
+# --------------------------------------------------------------------------
