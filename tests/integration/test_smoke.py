@@ -20,7 +20,6 @@ async def test_create_then_get_analysis(client):
     assert a["status"] == "draft"
     assert a["config"]["fleet"] == 4800  # DEFAULT_CONFIG applied
 
-    # fetch it back by id
     r2 = await client.get(f"{PREFIX}/analyses/{a['id']}")
     assert r2.status_code == 200, r2.text
     assert r2.json()["analysis"]["id"] == a["id"]    
