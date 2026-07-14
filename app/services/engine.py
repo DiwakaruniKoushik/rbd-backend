@@ -618,7 +618,11 @@ def solve_bundle(system, fleet, warranty_hours, cost_per_claim, mission_t=None):
         "mttf_years": mttf / 8760.0,
         "availability": system_availability(system),
         "system_lambda_fit": (1.0 / mttf) / FIT if mttf and mttf != float("inf") else 0.0,
-        "reliability_curve": reliability_curve(system),
+        # Sample the curve out to 2×MTTF so the UI can center MTTF on the x-axis.
+        "reliability_curve": reliability_curve(
+            system,
+            horizon=(2.0 * mttf if mttf and mttf != float("inf") else None),
+        ),
         "reliability_expression": reliability_expression(system),
         # exact R(t) at key ages (no curve interpolation/clamping)
         "reliability_milestones": {
